@@ -321,6 +321,12 @@ footer {
 
   .actions {
     justify-content: flex-start;
+    gap: 8px;
+  }
+
+  /* Keeps both buttons on one line in the narrowest two-column card. */
+  .actions button {
+    padding: 0 20px;
   }
 }
 
@@ -334,10 +340,6 @@ footer {
     align-items: start;
     gap: 32px;
     padding: 24px;
-  }
-
-  .actions button {
-    padding: 0 20px;
   }
 
   /* Keep the whole cup on screen while the column beside it scrolls. */
