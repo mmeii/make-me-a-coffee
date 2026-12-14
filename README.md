@@ -4,6 +4,15 @@ One button that picks your morning drink. A tiny experiment from [iammei.com](ht
 
 **Try it:** https://mmeii.github.io/make-me-a-coffee/
 
+## What's in it
+
+- A pour animation, and café sounds made with Web Audio (there is a mute button)
+- Steam on a canvas that drifts away from your cursor or finger
+- A sky and greeting that follow the time of day (preview with `?hour=7`)
+- Sharing through the Web Share API, or copying where that is missing
+- An on-device barista using Chrome's Prompt API, shown only where it works
+- Installable, and works offline
+
 ## Run it
 
 Plain HTML, CSS and JavaScript, with nothing to install or build. It does need a local server:
@@ -17,6 +26,7 @@ Then open http://localhost:8000.
 ## Change the menu
 
 Edit `drinks.js`. Each drink has a name, a line, a cup and its layers.
+Add any new file to the list in `sw.js`, so it works offline.
 
 ## Deployment
 

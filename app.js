@@ -1,42 +1,169 @@
-import { drawCup } from './cup.js';
+import { askBarista, baristaStatus } from './barista.js';
+import { drawCup, steamFrom, timing } from './cup.js';
 import { DRINKS } from './drinks.js';
+import { skyFor } from './sky.js';
+import { playDrink } from './sounds.js';
+import { createSteam } from './steam.js';
 
-const BREW_MS = 900;
+const THEME = { dawn: '#fbe8dc', day: '#f5f0e6', afternoon: '#f6ecdc', evening: '#efe7ee' };
+const $ = (selector) => document.querySelector(selector);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-
-const cup = document.querySelector('#cup');
-const name = document.querySelector('#name');
-const line = document.querySelector('#line');
-const button = document.querySelector('#make');
+const cup = $('#cup');
+const name = $('#name');
+const line = $('#line');
+const button = $('#make');
+const share = $('#share');
+const mute = $('#mute');
+const barista = $('#barista');
+const mood = $('#mood');
+const note = $('#note');
+const steam = createSteam($('#steam'));
 
 let last;
+let busy = false;
+let muted = read('muted') === 'yes';
+let audio;
+
+// Storage can be blocked, and that shouldn't break the button.
+function read(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function write(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {}
+}
 
 // Any drink except the one just served.
 function pick() {
   const others = DRINKS.filter((drink) => drink !== last);
-  last = others[Math.floor(Math.random() * others.length)];
-  return last;
+  return others[Math.floor(Math.random() * others.length)];
 }
 
-function serve(drink) {
-  cup.classList.remove('brewing');
-  cup.innerHTML = drawCup(drink);
-  name.textContent = drink.name;
-  line.textContent = drink.line;
-  button.textContent = 'Make me another';
-  button.removeAttribute('aria-disabled');
+// Browsers only allow sound after a click, so this is made on the first one.
+function wakeAudio() {
+  if (muted) return;
+  audio ??= new AudioContext();
+  audio.resume();
+}
+
+function setBusy(value) {
+  busy = value;
+  // aria-disabled rather than disabled, so keyboard focus stays on the button.
+  for (const control of document.querySelectorAll('#make, #barista button')) control.setAttribute('aria-disabled', value);
+}
+
+function serve(drink, words = drink.line) {
+  last = drink;
+  setBusy(true);
+  const clock = timing(drink);
+  steam.from(null);
+  cup.innerHTML = drawCup(drink, { pour: !calm.matches });
+  name.textContent = 'Pouring…';
+  line.textContent = '';
+  share.hidden = true;
+  if (!muted && audio) playDrink(audio, calm.matches ? { poured: 0, total: 0, ice: null, scoop: null } : clock);
+
+  setTimeout(
+    () => {
+      name.textContent = drink.name;
+      line.textContent = words;
+      button.textContent = 'Make me another';
+      share.hidden = false;
+      if (!calm.matches) steam.from(toCanvas(steamFrom(drink)));
+      setBusy(false);
+    },
+    calm.matches ? 0 : clock.total * 1000,
+  );
+}
+
+// The steam canvas is taller than the cup, to give the wisps room to rise.
+function toCanvas(height) {
+  if (height === null) return null;
+  const stage = $('#cup').getBoundingClientRect();
+  const canvas = $('#steam').getBoundingClientRect();
+  return (stage.top - canvas.top + height * stage.height) / canvas.height;
 }
 
 button.addEventListener('click', () => {
-  if (button.getAttribute('aria-disabled')) return;
-  const drink = pick();
-  if (calm.matches) return serve(drink);
-
-  // aria-disabled rather than disabled, so keyboard focus stays on the button.
-  button.setAttribute('aria-disabled', 'true');
-  button.textContent = 'Brewing…';
-  cup.classList.add('brewing');
-  setTimeout(serve, BREW_MS, drink);
+  if (busy) return;
+  wakeAudio();
+  note.textContent = '';
+  serve(pick());
 });
 
+barista.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const words = mood.value.trim();
+  if (busy || !words) return;
+  wakeAudio();
+  setBusy(true);
+  note.textContent = 'The barista is thinking…';
+  try {
+    const answer = await askBarista(words, (done) => (note.textContent = `Getting the barista ready: ${Math.round(done * 100)}%`));
+    note.textContent = '';
+    $('#download').hidden = true;
+    serve(answer.drink, answer.line);
+  } catch (error) {
+    console.warn(error);
+    note.textContent = 'The barista stepped out, so this one is pot luck.';
+    serve(pick());
+  }
+});
+
+share.addEventListener('click', async () => {
+  const text = `Today I'm having: ${last.name}.`;
+  const url = location.origin + location.pathname;
+  try {
+    if (navigator.share) await navigator.share({ text, url });
+    else {
+      await navigator.clipboard.writeText(`${text} ${url}`);
+      note.textContent = 'Copied. Paste it to a friend.';
+    }
+  } catch (error) {
+    // Closing the share sheet is not a failure.
+    if (error.name !== 'AbortError') note.textContent = 'Sharing did not work here.';
+  }
+});
+
+function showMute() {
+  mute.textContent = muted ? 'Sound off' : 'Sound on';
+  mute.setAttribute('aria-pressed', !muted);
+}
+
+mute.addEventListener('click', () => {
+  muted = !muted;
+  write('muted', muted ? 'yes' : 'no');
+  if (muted) {
+    audio?.close();
+    audio = undefined;
+  } else wakeAudio();
+  showMute();
+});
+
+// Add ?hour=7 to the address to preview another time of day.
+function showSky() {
+  const asked = new URLSearchParams(location.search).get('hour');
+  const { sky, greeting } = skyFor(asked === null ? new Date().getHours() : Number(asked));
+  document.documentElement.dataset.sky = sky;
+  $('h1').textContent = greeting;
+  $('meta[name="theme-color"]').content = THEME[sky];
+}
+
+showMute();
+showSky();
+addEventListener('visibilitychange', () => document.hidden || showSky());
 cup.innerHTML = drawCup({ cup: 'mug', layers: [] });
+
+baristaStatus().then((status) => {
+  if (status === 'unavailable') return;
+  barista.hidden = false;
+  $('#download').hidden = status === 'available';
+});
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
