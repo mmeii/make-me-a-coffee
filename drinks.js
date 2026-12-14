@@ -5,6 +5,9 @@ const CREMA = '#b9793f';
 const MILK = '#f3dfc1';
 const FOAM = '#fff6e6';
 
+// Used in shared links, so 'Oat latte' becomes ?drink=oat-latte.
+export const slug = (drink) => drink.name.toLowerCase().replaceAll(' ', '-');
+
 export const DRINKS = [
   { name: 'Espresso', line: 'Small cup, big plans.', cup: 'small', layers: [[COFFEE, 0.55], [CREMA, 0.12]] },
   { name: 'Cortado', line: 'Equal parts calm and awake.', cup: 'small', layers: [[COFFEE, 0.42], [MILK, 0.42]] },

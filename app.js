@@ -1,6 +1,6 @@
 import { askBarista, baristaStatus } from './barista.js';
 import { drawCup, steamFrom, timing } from './cup.js';
-import { DRINKS } from './drinks.js';
+import { DRINKS, slug } from './drinks.js';
 import { skyFor } from './sky.js';
 import { playDrink } from './sounds.js';
 import { createSteam } from './steam.js';
@@ -76,7 +76,7 @@ function setBusy(value) {
   for (const control of document.querySelectorAll('#make, #barista button')) control.setAttribute('aria-disabled', value);
 }
 
-function serve(drink, words = drink.line) {
+function serve(drink, words = drink.line, label = 'Make me another') {
   last = drink;
   setBusy(true);
   const clock = timing(drink);
@@ -91,7 +91,7 @@ function serve(drink, words = drink.line) {
     () => {
       name.textContent = drink.name;
       line.textContent = words;
-      button.textContent = 'Make me another';
+      button.textContent = label;
       share.hidden = false;
       if (!calm.matches) steam.from(toCanvas(steamFrom(drink)));
       setBusy(false);
@@ -108,10 +108,19 @@ function toCanvas(spot) {
   return { top: (drawing.top - canvas.top + spot.top * drawing.height) / canvas.height, shift: (spot.shift * drawing.width) / canvas.width };
 }
 
+// Once you order your own, a reload shouldn't bring back the shared cup.
+function forgetShared() {
+  const address = new URL(location.href);
+  if (!address.searchParams.has('drink')) return;
+  address.searchParams.delete('drink');
+  history.replaceState(null, '', address);
+}
+
 button.addEventListener('click', () => {
   if (busy) return;
   wakeAudio();
   note.textContent = '';
+  forgetShared();
   serve(pick());
 });
 
@@ -120,6 +129,7 @@ barista.addEventListener('submit', async (event) => {
   const words = mood.value.trim();
   if (busy || !words) return;
   wakeAudio();
+  forgetShared();
   setBusy(true);
   note.textContent = 'The barista is thinking…';
   try {
@@ -137,7 +147,8 @@ barista.addEventListener('submit', async (event) => {
 
 share.addEventListener('click', async () => {
   const text = `Today I'm having: ${last.name}.`;
-  const url = location.origin + location.pathname;
+  // The link carries only the drink, never anything typed to the barista.
+  const url = `${location.origin}${location.pathname}?drink=${slug(last)}`;
   try {
     if (navigator.share) await navigator.share({ text, url });
     else {
@@ -197,7 +208,11 @@ if (read('weather') === 'yes') {
   navigator.permissions?.query({ name: 'geolocation' }).then((permission) => permission.state === 'granted' && checkWeather());
 }
 addEventListener('visibilitychange', () => document.hidden || showSky());
-cup.innerHTML = drawCup({ cup: 'mug', layers: [] });
+// A shared link opens on that cup. It stays silent until someone presses a button.
+const asked = new URLSearchParams(location.search).get('drink');
+const shared = DRINKS.find((drink) => slug(drink) === asked);
+if (shared) serve(shared, `Shared with you. ${shared.line}`, 'Make me a coffee');
+else cup.innerHTML = drawCup({ cup: 'mug', layers: [] });
 
 baristaStatus().then((status) => {
   if (status === 'unavailable') return;

@@ -1,5 +1,5 @@
 // Fresh from the network when online, from the cache when not.
-const CACHE = 'coffee-v6';
+const CACHE = 'coffee-v7';
 const FILES = [
   './',
   'style.css',
