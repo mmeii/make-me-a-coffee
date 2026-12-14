@@ -4,6 +4,7 @@ import { DRINKS } from './drinks.js';
 import { skyFor } from './sky.js';
 import { playDrink } from './sounds.js';
 import { createSteam } from './steam.js';
+import { suits, summary, weatherHere } from './weather.js';
 
 const THEME = { dawn: '#ffc3a8', day: '#bfe0f0', afternoon: '#ffcf77', evening: '#232650' };
 const $ = (selector) => document.querySelector(selector);
@@ -17,9 +18,11 @@ const mute = $('#mute');
 const barista = $('#barista');
 const mood = $('#mood');
 const note = $('#note');
+const weather = $('#weather');
 const steam = createSteam($('#steam'));
 
 let last;
+let outside; // the weather, once the visitor has shared it
 let busy = false;
 let muted = read('muted') === 'yes';
 let audio;
@@ -39,10 +42,25 @@ function write(key, value) {
   } catch {}
 }
 
-// Any drink except the one just served.
+// Any drink that suits the weather, except the one just served.
 function pick() {
   const others = DRINKS.filter((drink) => drink !== last);
-  return others[Math.floor(Math.random() * others.length)];
+  const fitting = outside ? others.filter((drink) => suits(drink, outside.celsius)) : others;
+  const choices = fitting.length ? fitting : others;
+  return choices[Math.floor(Math.random() * choices.length)];
+}
+
+async function checkWeather() {
+  weather.textContent = 'Looking outside…';
+  try {
+    outside = await weatherHere();
+    weather.textContent = summary(outside);
+    write('weather', 'yes');
+  } catch (error) {
+    console.warn(error);
+    outside = undefined;
+    weather.textContent = error.code === 1 ? 'Location is blocked' : 'No weather just now. Retry?';
+  }
 }
 
 // Browsers only allow sound after a click, so this is made on the first one.
@@ -85,9 +103,9 @@ function serve(drink, words = drink.line) {
 // The steam canvas is taller than the cup, to give the wisps room to rise.
 function toCanvas(height) {
   if (height === null) return null;
-  const stage = $('#cup').getBoundingClientRect();
+  const drawing = $('#cup svg').getBoundingClientRect();
   const canvas = $('#steam').getBoundingClientRect();
-  return (stage.top - canvas.top + height * stage.height) / canvas.height;
+  return (drawing.top - canvas.top + height * drawing.height) / canvas.height;
 }
 
 button.addEventListener('click', () => {
@@ -105,7 +123,8 @@ barista.addEventListener('submit', async (event) => {
   setBusy(true);
   note.textContent = 'The barista is thinking…';
   try {
-    const answer = await askBarista(words, (done) => (note.textContent = `Getting the barista ready: ${Math.round(done * 100)}%`));
+    const context = outside ? `${words} (Weather outside: ${summary(outside)}.)` : words;
+    const answer = await askBarista(context, (done) => (note.textContent = `Getting the barista ready: ${Math.round(done * 100)}%`));
     note.textContent = '';
     $('#download').hidden = true;
     serve(answer.drink, answer.line);
@@ -155,8 +174,15 @@ function showSky() {
   $('meta[name="theme-color"]').content = THEME[sky];
 }
 
+weather.addEventListener('click', checkWeather);
+
 showMute();
 showSky();
+
+// Returning visitors who already said yes get the weather without asking again.
+if (read('weather') === 'yes') {
+  navigator.permissions?.query({ name: 'geolocation' }).then((permission) => permission.state === 'granted' && checkWeather());
+}
 addEventListener('visibilitychange', () => document.hidden || showSky());
 cup.innerHTML = drawCup({ cup: 'mug', layers: [] });
 

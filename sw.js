@@ -1,5 +1,5 @@
 // Fresh from the network when online, from the cache when not.
-const CACHE = 'coffee-v2';
+const CACHE = 'coffee-v4';
 const FILES = [
   './',
   'style.css',
@@ -10,6 +10,7 @@ const FILES = [
   'sky.js',
   'sounds.js',
   'steam.js',
+  'weather.js',
   'manifest.webmanifest',
   'icons/icon-192.png',
 ];
@@ -31,7 +32,8 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
-  if (request.method !== 'GET') return;
+  // The weather request carries a rough location, so it is never cached.
+  if (request.method !== 'GET' || request.url.startsWith('https://api.open-meteo.com/')) return;
   event.respondWith(
     fetch(request)
       .then((response) => {

@@ -19,7 +19,8 @@ export function createSteam(canvas) {
 
   const local = (event) => {
     const box = canvas.getBoundingClientRect();
-    return { x: event.clientX - box.left, y: event.clientY - box.top };
+    const unit = box.width / 220;
+    return { x: (event.clientX - box.left) / unit, y: (event.clientY - box.top) / unit };
   };
   addEventListener('pointermove', (event) => (pointer = local(event)));
   addEventListener('pointerdown', (event) => (pointer = local(event)));
@@ -29,13 +30,17 @@ export function createSteam(canvas) {
   function tick(now) {
     const step = Math.min((now - before) / 1000, 0.05);
     before = now;
-    const { clientWidth: width, clientHeight: height } = canvas;
+    const { clientWidth, clientHeight } = canvas;
     const scale = devicePixelRatio || 1;
-    if (canvas.width !== Math.round(width * scale)) {
-      canvas.width = Math.round(width * scale);
-      canvas.height = Math.round(height * scale);
+    const pixels = Math.round(clientWidth * scale);
+    if (canvas.width !== pixels) {
+      canvas.width = pixels;
+      canvas.height = Math.round(clientHeight * scale);
     }
-    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    const unit = clientWidth / 220;
+    const width = 220;
+    const height = clientHeight / unit;
+    ctx.setTransform(scale * unit, 0, 0, scale * unit, 0, 0);
     ctx.clearRect(0, 0, width, height);
 
     // Fade in and out instead of popping.
