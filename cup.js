@@ -29,7 +29,7 @@ function schedule(layers, poured) {
 
 // Where steam starts, as a share of the drawing's height. Cold drinks have none.
 export function steamFrom({ cup, ice, scoop }) {
-  return ice || scoop ? null : CUPS[cup].top / 120;
+  return ice || scoop ? null : { top: (CUPS[cup].top - (CUPS[cup].handle ? 8 : 0)) / 120, shift: CUPS[cup].handle ? -7 / 120 : 0 };
 }
 
 export function drawCup({ cup, layers, ice, scoop }, { pour = false } = {}) {
@@ -66,7 +66,7 @@ export function drawCup({ cup, layers, ice, scoop }, { pour = false } = {}) {
     ? `<path d="M${right} ${top + 10}h4a15 15 0 0 1 0 30h-6" fill="none" style="stroke:var(--ink)" stroke-width="7" stroke-linecap="round"/>`
     : '';
 
-  return `<svg class="${pour ? 'pour' : ''}" viewBox="0 0 120 120" aria-hidden="true">
+  return `<svg class="${pour ? 'pour' : ''}" viewBox="${handle ? '7 8' : '0 0'} 120 120" aria-hidden="true">
     <clipPath id="inside"><path d="${body}"/></clipPath>
     ${ear}${straw}
     <path d="${body}" fill="#fffdf8"/>

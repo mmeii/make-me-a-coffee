@@ -10,8 +10,9 @@ const POINTS = 28;
 export function createSteam(canvas) {
   const ctx = canvas.getContext('2d');
   const push = STRANDS.map(() => 0);
-  let source = null; // where steam rises from, as a share of the canvas height
+  let source = null; // where steam rises from, or null when there is none
   let base = 0;
+  let lean = 0; // how far the cup sits from the middle, as a share of the width
   let strength = 0;
   let pointer = null;
   let frame = 0;
@@ -51,7 +52,7 @@ export function createSteam(canvas) {
     ctx.lineCap = 'round';
 
     STRANDS.forEach((strand, s) => {
-      const x = width / 2 + strand.offset;
+      const x = width * (0.5 + lean) + strand.offset;
       const near = pointer && Math.abs(pointer.x - x) < 55 && pointer.y < bottom && pointer.y > bottom - HEIGHT - 30;
       const target = near ? Math.sign(x - pointer.x || 1) * (55 - Math.abs(pointer.x - x)) * 0.8 : 0;
       push[s] += (target - push[s]) * Math.min(1, step * 5);
@@ -83,10 +84,10 @@ export function createSteam(canvas) {
 
   return {
     // Pass null to stop. The steam fades away.
-    from(share) {
-      source = share;
-      if (share !== null) base = share;
-      if (!frame && share !== null) {
+    from(spot) {
+      source = spot;
+      if (spot !== null) ({ top: base, shift: lean } = spot);
+      if (!frame && spot !== null) {
         before = performance.now();
         frame = requestAnimationFrame(tick);
       }

@@ -101,11 +101,11 @@ function serve(drink, words = drink.line) {
 }
 
 // The steam canvas is taller than the cup, to give the wisps room to rise.
-function toCanvas(height) {
-  if (height === null) return null;
+function toCanvas(spot) {
+  if (spot === null) return null;
   const drawing = $('#cup svg').getBoundingClientRect();
   const canvas = $('#steam').getBoundingClientRect();
-  return (drawing.top - canvas.top + height * drawing.height) / canvas.height;
+  return { top: (drawing.top - canvas.top + spot.top * drawing.height) / canvas.height, shift: (spot.shift * drawing.width) / canvas.width };
 }
 
 button.addEventListener('click', () => {
@@ -155,15 +155,28 @@ function showMute() {
   mute.setAttribute('aria-pressed', !muted);
 }
 
+// Closing the context cuts off anything still playing or waiting to play.
+function stopSound() {
+  audio?.close();
+  audio = undefined;
+}
+
 mute.addEventListener('click', () => {
   muted = !muted;
   write('muted', muted ? 'yes' : 'no');
-  if (muted) {
-    audio?.close();
-    audio = undefined;
-  } else wakeAudio();
+  if (muted) stopSound();
+  else wakeAudio();
   showMute();
 });
+
+addEventListener('storage', (event) => {
+  if (event.key !== 'muted') return;
+  muted = event.newValue === 'yes';
+  if (muted) stopSound();
+  showMute();
+});
+
+addEventListener('visibilitychange', () => document.hidden && stopSound());
 
 // Add ?hour=7 to the address to preview another time of day.
 function showSky() {
