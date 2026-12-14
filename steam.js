@@ -1,8 +1,18 @@
-// Wisps of steam on a canvas that drift away from a cursor or finger.
+// Three soft ribbons of steam that sway, and lean away from a cursor or finger.
+const STRANDS = [
+  { offset: -16, reach: 0.8, phase: 0 },
+  { offset: 0, reach: 1, phase: 2.1 },
+  { offset: 16, reach: 0.72, phase: 4.2 },
+];
+const HEIGHT = 96;
+const POINTS = 28;
+
 export function createSteam(canvas) {
   const ctx = canvas.getContext('2d');
-  let puffs = [];
+  const push = STRANDS.map(() => 0);
   let source = null; // where steam rises from, as a share of the canvas height
+  let base = 0;
+  let strength = 0;
   let pointer = null;
   let frame = 0;
   let before = 0;
@@ -28,49 +38,49 @@ export function createSteam(canvas) {
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     ctx.clearRect(0, 0, width, height);
 
-    if (source !== null && Math.random() < step * 24) {
-      const lane = [-0.09, 0, 0.09][Math.floor(Math.random() * 3)];
-      puffs.push({ x: width * (0.5 + lane), y: height * source - 6, vx: 0, vy: -26 - Math.random() * 14, age: 0, sway: Math.random() * 6 });
-    }
+    // Fade in and out instead of popping.
+    strength = Math.max(0, Math.min(1, strength + (source === null ? -step * 3 : step * 0.8)));
+    const bottom = height * base - 8;
+    const time = now / 1000;
+    ctx.strokeStyle = ctx.fillStyle = getComputedStyle(canvas).color;
+    ctx.lineCap = 'round';
 
-    const color = getComputedStyle(canvas).color;
-    puffs = puffs.filter((puff) => (puff.age += step) < 2.6);
-    for (const puff of puffs) {
-      if (pointer) {
-        const dx = puff.x - pointer.x;
-        const dy = puff.y - pointer.y;
-        const distance = Math.hypot(dx, dy) || 1;
-        if (distance < 60) {
-          const push = (60 - distance) * 9 * step;
-          puff.vx += (dx / distance) * push;
-          puff.vy += (dy / distance) * push;
+    STRANDS.forEach((strand, s) => {
+      const x = width / 2 + strand.offset;
+      const near = pointer && Math.abs(pointer.x - x) < 55 && pointer.y < bottom && pointer.y > bottom - HEIGHT - 30;
+      const target = near ? Math.sign(x - pointer.x || 1) * (55 - Math.abs(pointer.x - x)) * 0.8 : 0;
+      push[s] += (target - push[s]) * Math.min(1, step * 5);
+
+      const at = (t) => ({
+        x: x + Math.sin(t * 7 - time * 1.7 + strand.phase) * (2 + t * 9) + push[s] * t,
+        y: bottom - t * HEIGHT * strand.reach,
+      });
+      for (let i = 0; i < POINTS; i++) {
+        const t = (i + 0.5) / POINTS;
+        const from = at(i / POINTS);
+        const to = at((i + 1) / POINTS);
+        // Thickest and brightest in the middle, gone at both ends.
+        const body = Math.sin(t * Math.PI);
+        for (const [thickness, alpha] of [[10, 0.07], [3.5, 0.55]]) {
+          ctx.globalAlpha = alpha * body * body * strength;
+          ctx.lineWidth = thickness * (0.4 + body * 0.6);
+          ctx.beginPath();
+          ctx.moveTo(from.x, from.y);
+          ctx.lineTo(to.x, to.y);
+          ctx.stroke();
         }
       }
-      puff.vx *= 0.97;
-      puff.x += (puff.vx + Math.sin(puff.age * 3 + puff.sway) * 12) * step;
-      puff.y += puff.vy * step;
-
-      const size = 6 + puff.age * 6;
-      const fade = Math.sin((puff.age / 2.6) * Math.PI) * 0.11;
-      const soft = ctx.createRadialGradient(0, 0, 0, 0, 0, size);
-      soft.addColorStop(0, color);
-      soft.addColorStop(1, 'transparent');
-      ctx.globalAlpha = fade;
-      ctx.fillStyle = soft;
-      // Stretched upward, so puffs read as wisps rather than dots.
-      ctx.setTransform(scale, 0, 0, scale * 1.8, puff.x * scale, puff.y * scale);
-      ctx.fillRect(-size, -size, size * 2, size * 2);
-      ctx.setTransform(scale, 0, 0, scale, 0, 0);
-    }
+    });
     ctx.globalAlpha = 1;
 
-    frame = source !== null || puffs.length ? requestAnimationFrame(tick) : 0;
+    frame = source !== null || strength > 0 ? requestAnimationFrame(tick) : 0;
   }
 
   return {
-    // Pass null to stop. Wisps already in the air finish rising.
+    // Pass null to stop. The steam fades away.
     from(share) {
       source = share;
+      if (share !== null) base = share;
       if (!frame && share !== null) {
         before = performance.now();
         frame = requestAnimationFrame(tick);

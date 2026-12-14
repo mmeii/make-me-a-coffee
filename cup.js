@@ -4,13 +4,27 @@ const CUPS = {
   small: { left: 36, right: 84, top: 62, bottom: 108, handle: true },
   glass: { left: 36, right: 84, top: 26, bottom: 110, handle: false },
 };
-const LAYER = 0.55;
+const POUR = 2.8;
 
 // When each part of the pour happens. The sounds follow the same clock.
 export function timing({ layers, ice, scoop }) {
-  const poured = layers.length * LAYER;
-  const total = poured + (ice || scoop ? 0.6 : 0.15);
+  const full = layers.reduce((sum, [, share]) => sum + share, 0);
+  // A small drink pours for a little less time than a full mug.
+  const poured = layers.length ? POUR * (0.6 + 0.4 * full) : 0;
+  const total = poured + (ice || scoop ? 0.9 : 0.3);
   return { poured, total, ice: ice ? poured : null, scoop: scoop ? poured : null };
+}
+
+// How long each layer pours for, and when it starts.
+function schedule(layers, poured) {
+  const full = layers.reduce((sum, [, share]) => sum + share, 0);
+  let start = 0;
+  return layers.map(([, share]) => {
+    const length = (poured * share) / full;
+    const step = { start, length };
+    start += length;
+    return step;
+  });
 }
 
 // Where steam starts, as a share of the drawing's height. Cold drinks have none.
@@ -25,20 +39,22 @@ export function drawCup({ cup, layers, ice, scoop }, { pour = false } = {}) {
   const radius = handle ? 18 : 8;
   const body = `M${left} ${top}H${right}V${bottom - radius}q0 ${radius} -${radius} ${radius}H${left + radius}q-${radius} 0 -${radius} -${radius}Z`;
   const { poured } = timing({ layers, ice, scoop });
+  const steps = schedule(layers, poured);
 
   let level = bottom;
   let streams = '';
   const liquid = layers
     .map(([color, share], i) => {
-      if (pour) streams += `<rect class="stream" x="57" y="0" width="6" height="${level}" rx="3" fill="${color}" style="--delay:${i * LAYER}s"/>`;
+      const clock = `--delay:${steps[i].start}s;--length:${steps[i].length}s`;
+      if (pour) streams += `<rect class="stream" x="57.5" y="0" width="5" height="${level}" rx="2.5" fill="${color}" style="${clock}"/>`;
       level -= height * share;
-      return `<rect class="layer" x="${left}" y="${level}" width="${width}" height="${height * share + 0.5}" fill="${color}" style="--delay:${i * LAYER}s"/>`;
+      return `<rect class="layer" x="${left}" y="${level}" width="${width}" height="${height * share + 0.5}" fill="${color}" style="${clock}"/>`;
     })
     .join('');
 
   const cubes = ice
     ? [[8, 4, -14], [26, 14, 12], [12, 28, 8]]
-        .map(([x, y, turn], i) => `<g class="drop" style="--delay:${poured + i * 0.14}s"><rect x="${left + x}" y="${level + y}" width="14" height="14" rx="3" fill="#fff" opacity="0.55" transform="rotate(${turn} ${left + x + 7} ${level + y + 7})"/></g>`)
+        .map(([x, y, turn], i) => `<g class="drop" style="--delay:${poured + i * 0.22}s"><rect x="${left + x}" y="${level + y}" width="14" height="14" rx="3" fill="#fff" opacity="0.55" transform="rotate(${turn} ${left + x + 7} ${level + y + 7})"/></g>`)
         .join('')
     : '';
 

@@ -5,7 +5,7 @@ import { skyFor } from './sky.js';
 import { playDrink } from './sounds.js';
 import { createSteam } from './steam.js';
 
-const THEME = { dawn: '#fbe8dc', day: '#f5f0e6', afternoon: '#f6ecdc', evening: '#efe7ee' };
+const THEME = { dawn: '#ffc3a8', day: '#bfe0f0', afternoon: '#ffcf77', evening: '#232650' };
 const $ = (selector) => document.querySelector(selector);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const cup = $('#cup');

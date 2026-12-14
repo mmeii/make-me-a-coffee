@@ -12,20 +12,55 @@
   --accent: #8fa68a;
 }
 
-/* The sky by time of day. 'day' is the default above. */
+/* The sky by time of day. --window is the circle behind the cup, where the steam shows. */
+:root,
+[data-sky='day'] {
+  --bg-top: light-dark(#bfe0f0, #1d3341);
+  --bg-bottom: light-dark(#e6eed8, #222b24);
+  --window: light-dark(#9cc7da, #35596b);
+  --orb: light-dark(#fff3b0, #e8e2b8);
+  --orb-x: 30%;
+}
+
 [data-sky='dawn'] {
-  --bg-top: light-dark(#fbe8dc, #2f2423);
-  --bg-bottom: light-dark(#ecebdc, #252823);
+  --bg-top: light-dark(#ffc3a8, #4a2b3a);
+  --bg-bottom: light-dark(#fdeccb, #33282a);
+  --window: light-dark(#f2a98f, #7a4a55);
+  --orb: light-dark(#ffe08a, #ffc58a);
+  --orb-x: 10%;
 }
 
 [data-sky='afternoon'] {
-  --bg-top: light-dark(#f6ecdc, #2b2520);
-  --bg-bottom: light-dark(#e9ddcc, #262420);
+  --bg-top: light-dark(#ffcf77, #4a3319);
+  --bg-bottom: light-dark(#f7ddc4, #2e2521);
+  --window: light-dark(#e9ad63, #7a5530);
+  --orb: light-dark(#fff1c9, #ffd27a);
+  --orb-x: 50%;
 }
 
+/* Evening is dusk in both light and dark mode. */
 [data-sky='evening'] {
-  --bg-top: light-dark(#efe7ee, #26222b);
-  --bg-bottom: light-dark(#dcdde8, #1f232b);
+  color-scheme: dark;
+  --bg-top: #232650;
+  --bg-bottom: #54395f;
+  --window: #4a4a82;
+  --orb: #f4f0dc;
+  --orb-x: 62%;
+}
+
+/* The sun, or the moon. */
+body::before {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  left: var(--orb-x);
+  top: 14px;
+  width: 42px;
+  height: 42px;
+  translate: -50% 0;
+  border-radius: 50%;
+  background: var(--orb);
+  box-shadow: 0 0 40px 14px color-mix(in srgb, var(--orb) 55%, transparent);
 }
 
 * {
@@ -47,6 +82,7 @@ body {
 
 main {
   margin: auto;
+  padding-top: 24px;
   width: min(100%, 420px);
 }
 
@@ -85,7 +121,7 @@ h1 {
   height: 220px;
   padding: 10px;
   border-radius: 50%;
-  background: var(--halo);
+  background: var(--window);
 }
 
 #steam {
@@ -94,7 +130,7 @@ h1 {
   bottom: 0;
   width: 100%;
   height: 300px;
-  color: var(--ink);
+  color: #fff;
   pointer-events: none;
 }
 .cup svg {
@@ -207,15 +243,15 @@ footer {
 .pour .layer {
   transform-box: fill-box;
   transform-origin: bottom;
-  animation: fill 0.55s var(--delay) ease-in-out backwards;
+  animation: fill var(--length) var(--delay) linear backwards;
 }
 
 .pour .stream {
-  animation: stream 0.55s var(--delay) linear;
+  animation: stream var(--length) var(--delay) linear;
 }
 
 .pour .drop {
-  animation: drop 0.45s var(--delay) linear(0, 0.3 30%, 1 62%, 0.9 74%, 1 86%, 0.98 93%, 1) backwards;
+  animation: drop 0.7s var(--delay) linear(0, 0.3 30%, 1 62%, 0.9 74%, 1 86%, 0.98 93%, 1) backwards;
 }
 
 @keyframes fill {
