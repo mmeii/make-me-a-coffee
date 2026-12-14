@@ -2,7 +2,7 @@
 
 One button that picks your morning drink. A tiny experiment from [iammei.com](https://iammei.com).
 
-**Try it:** https://mmeii.github.io/make-me-a-coffee/
+**Try it:** https://coffee.iammei.com/
 
 ## What's in it
 
